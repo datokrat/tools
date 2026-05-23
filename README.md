@@ -3,7 +3,7 @@
 A personal collection of small command-line tools. Each tool lives in its own
 directory with its own `README.md`.
 
-Note: I'm using these inside a heavily restrained sandbox, and they were developed using an LLM. Use at your own risk.
+Note: This is the human-reviewed version of [this repository](https://github.com/datokrat-second-forks/tools/), all code being reviewed by me. While I reviewed all of it and the code seems plausible and does not do anything malicious, the tools are mostly vibe-coded, so expect bugs.
 
 ## Tools
 
