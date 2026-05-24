@@ -5,7 +5,7 @@ machine-filter before reading it:
 
 ```
 structured-diff main feature \
-  | filter-diff --exclude --trim-whitespace "lorem ipsum" \
+  | filter-diff --exclude "lorem ipsum" \
   | render-diff out.html
 ```
 
@@ -76,35 +76,42 @@ Output goes to stdout. Rename detection is on by default; renames appear with
 ## `filter-diff`
 
 ```
-filter-diff [-v] [-F] [-x] [-i] [--trim-whitespace] [--side ...] PATTERN
+filter-diff [-v] [-E] [--substring] [-i] [--no-trim] [--side ...] PATTERN
 ```
 
 Reads a diff document on stdin, tests `PATTERN` against **changed**
 (added/removed) lines, and writes the filtered document to stdout. Context
 lines are always retained; a hunk with no remaining changes is dropped, and a
-file that *had* changes but no longer does is dropped too (structural-only
-changes such as renames or mode changes are kept).
+file that *had* changes but no longer does is dropped too.
 
-Matching follows `grep` conventions:
+A structural-only change (a rename, mode change, or binary file) has no changed
+lines to test, so it counts as **not matching** the pattern: it is dropped in
+the default keep-matching mode and kept under `--exclude` — the same disposition
+a non-matching line gets. (`--keep-empty-files` keeps these regardless.)
+
+Matching defaults to a **literal, whole-line** comparison with surrounding
+**whitespace ignored** — paste a line and it matches that line. Opt out of each:
 
 | Option | Meaning |
 | --- | --- |
 | *(default)* | lines that **match** are kept |
 | `-v, --exclude` | invert: drop the matches instead (like `grep -v`) |
-| `-F, --fixed-strings` | treat `PATTERN` as a literal string, not a regex |
-| `-x, --line-regexp` | require the match to span the whole line |
+| `-E, --regexp` | treat `PATTERN` as a regular expression (default: literal string) |
+| `--substring` | match anywhere in the line (default: the whole line must match) |
 | `-i, --ignore-case` | case-insensitive |
-| `--trim-whitespace` | strip leading/trailing whitespace before matching |
+| `--no-trim` | compare the raw line (default: ignore leading/trailing whitespace) |
 | `--side {both,added,removed}` | which changed lines to test (default: both) |
 | `--keep-empty-files` | keep files even after all their changes are removed |
 | `--pretty` | indent the JSON output |
 
-So the headline example — *"hide insertions that are just `lorem ipsum` once
-you ignore surrounding whitespace"* — is:
+So the headline example — *"hide insertions that are just `lorem ipsum`"* (the
+default already ignores surrounding whitespace and matches the whole line) — is:
 
 ```sh
-filter-diff --exclude --trim-whitespace "lorem ipsum"
+filter-diff --exclude "lorem ipsum"
 ```
+
+To match anything that merely *mentions* `lorem ipsum`, add `--substring`.
 
 > Note: filtering removes individual changed lines, so the result is meant for
 > *viewing*, not for `git apply`. `filter-diff` recomputes each hunk's `@@`
@@ -134,3 +141,15 @@ its `@@` line numbers, the section heading, and `lines[]`; each line has a
 `old_lineno`/`new_lineno` it sits at. See the docstring in `_diffcommon.py` for
 the full shape — any tool that emits this schema can feed `filter-diff` and
 `render-diff`.
+
+## Tests
+
+A stdlib `unittest` suite (no third-party packages) covers the parser, the
+`filter-diff` matching/dropping rules, the `render-diff` output, and a couple of
+`structured-diff` integration cases against a throwaway git repo:
+
+```sh
+python3 test_diffkit.py        # or: python3 -m unittest -v
+```
+
+The structured-diff tests are skipped if `git` isn't on the `PATH`.
